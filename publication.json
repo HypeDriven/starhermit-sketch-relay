@@ -12,7 +12,7 @@
     "metadataSource": "starhermit.txt",
     "createdAt": "2026-09-01T07:01:07.374215+00:00",
     "coverArtSource": "manifest",
-    "coverArtUpdatedAt": "2026-11-28T15:47:47.407587+00:00",
+    "coverArtUpdatedAt": "2026-12-01T21:55:31.837669+00:00",
     "submittedByUserId": "2712e04e-461b-4d23-81ae-e40b429128a8",
     "submittedByUsername": "starhermit",
     "hosting": {
@@ -22,9 +22,9 @@
       "pinnedCommitSha": null,
       "deployedCommitSha": null,
       "deployError": null,
-      "deployedAt": "2026-11-28T15:47:47.397384+00:00",
+      "deployedAt": "2026-12-01T21:55:31.82515+00:00",
       "externalLaunchUrl": null,
-      "engineVersion": "1.53.0",
+      "engineVersion": "1.55.0",
       "deployWarning": null
     },
     "description": "Draw secret prompts and guess other players' sketches, earning points for quick and accurate answers.",
@@ -36,19 +36,19 @@
     "links": [],
     "isDisabled": false
   },
-  "publishedAt": "2026-11-28T15:47:47.954Z",
-  "sourceCommit": "b656f2b474a68af2e7de61610050f3e021253fc5",
-  "bytesReceived": 1245713,
-  "archiveSha256": "0533e28fc2889f820a2fc4dd2519c7cab2469945578450f0bfbe6dc263966fbf",
+  "publishedAt": "2026-12-01T21:55:31.936Z",
+  "sourceCommit": "85e92ddc882d7d083721497303601005302d6c7d",
+  "bytesReceived": 1245587,
+  "archiveSha256": "908f3a8d5ada04d04c18f5a70830246b92a58c7246306821e3b675fddbcdc3ac",
   "indexSha256": "0b72699668b3c416c6d38de0a90f1abaf93834faea387bf06df263570f98b389",
   "result": {
     "clientPublished": true,
     "serverImageLoaded": false,
     "imageDigest": null,
-    "bytesReceived": 1245713,
+    "bytesReceived": 1245587,
     "mode": "replace",
     "filesRemoved": 0,
-    "engineVersion": "1.53.0",
+    "engineVersion": "1.55.0",
     "deployWarning": null
   },
   "liveVerification": {
