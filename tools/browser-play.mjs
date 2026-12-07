@@ -4,17 +4,18 @@
 // (DPR 3) and a phone held sideways (DPR 3): on the desktop the whole relay
 // (all 36 prompts, a wrong guess first, a pause by Escape) is typed into the
 // guess field and sent with Enter through to the results; on the phone the
-// finger taps the field, types and taps Submit for the first artist's three
-// prompts, pauses, quits to the title and resumes the round; sideways the
-// first prompts are typed with Enter. Widgets are found through the page's
+// finger focuses the browser text entry and taps Submit for every prompt,
+// with a pause and a trip to the drawing pad before resuming the relay.
+// Sideways the first prompts are typed with Enter. Widgets are found through the page's
 // accessibility mirror of the engine's UI. Screenshots of each step go to
 // --shots. Fails on console errors or warnings, the runtime's error screen, or
 // a view that does not finish.
-//   node tools/browser-play.mjs [GAME_DIR] [--shots OUT_DIR]
+//   node tools/browser-play.mjs [GAME_DIR] [--shots OUT_DIR] [--view phone]
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
+import assert from 'node:assert/strict';
 import { WORDS_BY_PLAYER } from '../src/rules.js';
 
 const WORDS = WORDS_BY_PLAYER.flat();
@@ -22,6 +23,7 @@ const args = process.argv.slice(2);
 const dir = resolve(args[0] && !args[0].startsWith('--') ? args[0] : '.');
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const shots = opt('--shots', null);
+const selectedView = opt('--view', null);
 
 function findPlaywright() {
   const roots = [dir, resolve(dir, '..'), ...readdirSync(resolve(dir, '..')).map((d) => resolve(dir, '..', d))];
@@ -46,20 +48,24 @@ const server = createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/${process.env.SKETCH_RELAY_BROWSER_QUERY || ''}`;
 
 const views = [
   { name: 'desktop', viewport: { width: 1280, height: 720 } },
   { name: 'phone', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
   { name: 'landscape', viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
-];
+].filter((view) => !selectedView || view.name === selectedView);
+assert.ok(views.length, `Unknown browser view: ${selectedView}`);
 
-const { launchChrome } = await import('/home/albert/games/tools/gpu-chrome.mjs');
+const { launchChrome } = await import(process.env.GPU_CHROME_MODULE || '/home/albert/games/tools/gpu-chrome.mjs');
 const { browser, gpu, close } = await launchChrome(chromium);
 console.log(`# chrome on ${gpu}`);
 let failed = false;
 for (const v of views) {
-  const ctx = await browser.newContext({ viewport: v.viewport, isMobile: v.isMobile, hasTouch: v.hasTouch, deviceScaleFactor: v.deviceScaleFactor });
+  const ctx = await browser.newContext({
+    viewport: v.viewport, isMobile: v.isMobile, hasTouch: v.hasTouch,
+    deviceScaleFactor: v.hasTouch && process.env.SKETCH_RELAY_BROWSER_DPR ? Number(process.env.SKETCH_RELAY_BROWSER_DPR) : v.deviceScaleFactor,
+  });
   const page = await ctx.newPage();
   const cdp = v.hasTouch ? await ctx.newCDPSession(page) : null;
   const problems = [];
@@ -70,6 +76,7 @@ for (const v of views) {
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('response', (r) => { if (r.status() >= 400 && !/\/api\//.test(r.url())) problems.push(`http ${r.status()}: ${r.url()}`); });
+  page.on('requestfailed', (r) => { if (!/\/api\//.test(r.url())) problems.push(`request: ${r.url()} ${r.failure()?.errorText}`); });
   await page.goto(url, { waitUntil: 'load', timeout: 120000 });
   const started = await page.waitForFunction(() => ['running', 'error'].includes(document.documentElement.dataset.starhermit), null, { timeout: 90000 }).then(() => true, () => false);
   await page.waitForTimeout(4000);
@@ -85,9 +92,11 @@ for (const v of views) {
     await page.waitForTimeout(250);
   };
   /** A press on a widget (or a table target): the mouse on the desktop, a finger on the phones. */
+  let step = '-';
   const press = async (name) => {
+    step = `press ${name}`;
     const el = find(name);
-    await el.waitFor({ timeout: 15000 });
+    await el.waitFor({ timeout: 60000 });
     const b = await el.boundingBox();
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
     if (cdp) {
@@ -98,7 +107,7 @@ for (const v of views) {
     await page.waitForTimeout(250);
   };
   let reached = false;
-  const field = () => page.getByRole('textbox').first();
+  const field = () => page.getByRole('textbox', { name: 'Your guess', exact: true });
   /** The guess field: a click (desktop) or a finger's tap at its box in the accessibility mirror. */
   const tapField = async () => {
     const t = field();
@@ -107,13 +116,62 @@ for (const v of views) {
     await tapAt(b.x + b.width / 2, b.y + b.height / 2);
   };
   const typeWord = async (w, how) => {
-    if (how === 'tap') { await tapField(); await page.waitForTimeout(200); }
-    await page.keyboard.type(w, { delay: 20 });
+    if (how === 'tap' || how === 'done') {
+      await tapField();
+      try {
+        await page.waitForFunction(() => document.activeElement?.matches('input[inputmode="text"][enterkeyhint="done"]'), null, { polling: 100, timeout: 4000 });
+      } catch {
+        const focus = await page.evaluate(() => ({
+          active: document.activeElement?.outerHTML.slice(0, 180),
+          textEntry: !!document.querySelector('input[aria-label="Text entry"]'),
+          coarse: matchMedia('(pointer: coarse)').matches,
+        }));
+        throw new Error(`Touch did not focus a soft-keyboard input for ${w}: ${JSON.stringify(focus)}`);
+      }
+      await cdp.send('Input.insertText', { text: w });
+    } else await page.keyboard.type(w, { delay: 20 });
     await page.waitForTimeout(100);
-    if (how === 'tap') await press('Submit'); else await page.keyboard.press('Enter');
+    if (how === 'tap') await press('Submit');
+    else if (how === 'done') {
+      for (const type of ['keyDown', 'keyUp']) {
+        await cdp.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: '', windowsVirtualKeyCode: 13 });
+      }
+    } else await page.keyboard.press('Enter');
     await page.waitForTimeout(250);
   };
   const inRound = async () => { await find('Pause').waitFor({ timeout: 60000 }); await page.waitForTimeout(1500); };
+  const checkDrawing = async () => {
+    await press('Drawing pad');
+    await find('apple').waitFor();
+    assert.ok(await find('Undo').isDisabled(), 'nothing can be drawn before a prompt is picked');
+    await press('apple');
+    await find('Undo').waitFor();
+    const paper = page.getByRole('application', { name: 'Drawing pad' });
+    const b = await paper.boundingBox();
+    assert.ok(b);
+    const crop = () => page.screenshot({ clip: { x: b.x + 5, y: b.y + 5, width: b.width - 10, height: b.height - 10 } });
+    const blank = shots ? await crop() : null;
+    const color = page.getByRole('radio', { name: 'Red' });
+    const c = await color.boundingBox();
+    assert.ok(c);
+    await tapAt(c.x + c.width / 2, c.y + c.height / 2);
+    await color.getAttribute('aria-checked').then((checked) => assert.equal(checked, 'true'));
+    const y = b.y + b.height / 2;
+    for (const [type, x] of [['touchStart', 0.25], ['touchMove', 0.45], ['touchMove', 0.70], ['touchEnd', 0]]) {
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: b.x + b.width * x, y, id: 1 }] });
+      await page.waitForTimeout(180);
+    }
+    assert.ok(await find('Undo').isEnabled(), 'a touch drag created an undoable stroke');
+    if (blank) assert.notDeepEqual(await crop(), blank, 'the stroke is visible');
+    await shot('drawing');
+    await press('Undo');
+    assert.ok(await find('Undo').isDisabled(), 'Undo removed the only stroke');
+    if (blank) assert.deepEqual(await crop(), blank, 'Undo restored the clean paper');
+    await press('Next prompt');
+    await find('bridge').waitFor();
+    await press('bridge');
+    await press('Back to title');
+  };
   try {
     await shot('title');
     await press('Play');
@@ -137,6 +195,10 @@ for (const v of views) {
       await press('Back to title');
       await find('Play').waitFor({ timeout: 15000 });
     } else if (v.name === 'phone') {
+      const submit = await find('Submit').boundingBox();
+      assert.ok(submit && submit.y + submit.height <= 390, 'Submit fits above the observed S24 keyboard boundary');
+      await typeWord('nope', 'done');
+      await page.getByText(/is not the prompt/).first().waitFor({ timeout: 15000 });
       for (const w of WORDS.slice(0, 3)) await typeWord(w, 'tap');
       await page.getByText('Artist: Ben', { exact: true }).first().waitFor({ timeout: 15000 });
       await page.waitForTimeout(500);
@@ -146,11 +208,13 @@ for (const v of views) {
       await page.waitForTimeout(400);
       await shot('pause');
       await press('Quit to title');
+      await checkDrawing();
       await press('Resume round');
       await page.getByText('Artist: Ben', { exact: true }).first().waitFor({ timeout: 15000 });
-      await typeWord(WORDS[3], 'tap');
-      await page.getByText(/Correct! Next prompt/).first().waitFor({ timeout: 15000 });
-      await shot('resumed');
+      for (const w of WORDS.slice(3)) await typeWord(w, 'tap');
+      await find('All words completed!').waitFor({ timeout: 60000 });
+      await page.getByText(/Words solved: 36 of 36/).first().waitFor();
+      await shot('results');
     } else {
       await tapField();
       for (const w of WORDS.slice(0, 4)) await typeWord(w, 'enter');
@@ -159,7 +223,11 @@ for (const v of views) {
       await shot('round');
     }
     reached = true;
-  } catch (e) { problems.push(`play: ${String(e.message || e).split('\n')[0]}`); await shot('failed'); }
+  } catch (e) {
+    problems.push(`play: [${step}] ${String(e.message || e).split('\n')[0]}`);
+    await shot('failed').catch(() => undefined);
+    problems.push('aria: ' + (await page.locator('body').ariaSnapshot({ timeout: 5000 }).catch((x) => String(x))).replace(/\s+/g, ' ').slice(0, 900));
+  }
   const state = await page.evaluate(() => document.documentElement.dataset.starhermit ?? '');
   const ok = started && state === 'running' && problems.length === 0 && reached;
   failed ||= !ok;

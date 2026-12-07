@@ -1,7 +1,7 @@
 # Sketch Relay — specification (StarHermit engine)
 
 Sketch Relay is a StarHermit engine script game (TypeScript on the host API), pinned to engine
-**1.55.0** with `engine.minor=55`. One package plays natively in the StarHermit client and in
+**1.58.0** with `engine.minor=58`. One package plays natively in the StarHermit client and in
 browsers through the engine's web runtime (`index.html` is the loader `npm run package` writes).
 
 ## The game
@@ -17,10 +17,12 @@ relay ends when the last prompt is solved ("All words completed!") or its timer 
 The prompt is shown in the interface language and accepted typed in that language or in English,
 ignoring case and accents (`src/prompts.js`); the rules always receive the canonical English word.
 
-Despite the store description ("draw … guess other players' sketches"), the game has no drawing
-and no multiplayer — the browser build never had either (its client opened no session or room;
-"Invite a friend" only copies the invite link). There is therefore no hosted play and nothing to
-referee; see Known limitations.
+The Drawing pad on the title screen offers solo practice with the same prompts, four brush
+colors, and stroke-by-stroke Undo. Before drawing starts the pad deals three prompts
+(`src/pick.js`) and the artist picks one; the paper stays locked until then. Next prompt clears
+the paper and deals three new choices. Returning to the pad within the
+same session restores the current sketch. Drawing practice leaves the timed relay, saves, and
+leaderboard alone.
 
 ## Screens
 
@@ -32,7 +34,8 @@ referee; see Known limitations.
 - **Relay** — the HUD (Artist: NAME, Time left: Ns, Pause), the Prompt panel, the guess panel
   (label, field, Submit, feedback line) and the status line at the bottom. Short landscape
   (height ≤ 500 px, wider than tall) puts the prompt and guess panels side by side with compact
-  text; narrow phones (≤ 520 px) stack the field over Submit and shrink the HUD pills. Long
+  text. Narrow phones (≤ 520 px) stack the field over Submit, shrink the HUD pills and group
+  the prompt and guess controls near the top so they can stay above the phone keyboard. Long
   prompt words shrink to fit the panel.
 - **Paused** — Resume, Settings (runtime Options), Quit to title (saves the round; Resume round on
   the title continues it). Escape/Back closes it and resumes.
@@ -52,8 +55,9 @@ the runtime's reduced-motion preference).
 | `submit` Submit guess | Enter, Numpad Enter (in the field: Enter) | South | Submit |
 | `back` Pause / resume | Escape (also while typing) | Start, East | Pause / Resume |
 
-Guesses are typed into the runtime text field (on phones and tablets tapping it brings up the
-on-screen keyboard; paste and input methods work). Menus are navigated with Tab/arrows/Enter or
+Guesses are typed into the runtime text field. On phones and tablets, tap the field to open the
+on-screen keyboard and use its Done action or the game's Submit button. Paste and input methods
+work. Menus are navigated with Tab/arrows/Enter or
 the D-pad and South, as every runtime UI. Keys and pads are rebound in the runtime's Options.
 F1 opens the runtime's Options.
 
@@ -122,19 +126,19 @@ load one at a time once the mixer runs (in a browser after the first press).
   `starhermit check .` with zero warnings, and the play scripts in `tests/native/` as render
   checks: `menus.play` (title, wrong and right guess, pause, quit, Resume round),
   `relay-keys.play` (the whole relay typed with Enter, wrong guesses, results), `relay-phone.play`
-  (390×844 at DPR 3 by finger: field, typing, Submit, pause, results) and `relay-land.play`
-  (844×390 at DPR 3). The relay scripts come from `tools/gen-plays.mjs` (`npm run plays`).
+  (390×844 at DPR 3 by finger: field, typing, Submit, pause, results), `relay-land.play`
+  (844×390 at DPR 3), and `drawing-phone.play` (color choice, a finger stroke, Undo, and
+  prompt advance). The relay scripts come from `tools/gen-plays.mjs` (`npm run plays`).
 - `npm run test:browser` (`tools/browser-play.mjs`) — the packaged game in GPU Chrome
-  (`~/games/tools/gpu-chrome.mjs`) at desktop, phone (DPR 3) and landscape (DPR 3): the whole relay
-  typed on the desktop with a pause, finger play with quit and resume on the phone; fails on
-  console errors.
+  (`~/games/tools/gpu-chrome.mjs`) at desktop, phone (DPR 3) and landscape (DPR 3). The phone
+  route checks the browser's text entry after touch focus, taps Submit for all 36 prompts, and
+  tests color, drawing, and undo during a saved-round interruption. The test fails on console
+  errors.
 - `npm run package` regenerates `index.html` + `starhermit-files.json` after every change.
 
 ## Known limitations
 
-- No drawing and no multiplayer (never existed in the browser build; the description promises
-  both). Hosted play is not offered, so nothing is refereed or recorded beyond the solo
-  words-solved post.
+- Multiplayer, shared sketches, and hosted play are pending.
 - Solo scores are client totals range-checked by `score-script.js` (0–36), as before.
 - A relay that ends by time (36 × 60 s) is covered by the rules tests, not by a play script.
 - Gamepad players cannot type guesses without a keyboard (as before).
@@ -161,3 +165,13 @@ Higher graphics tiers use native per-object motion blur for moving pieces and ef
 On engine 1.53.0 and later, browser play through WebGL 2 compiles a frame's shader programs together and holds that frame until they are linked, blends skinned meshes in one pass, reuses the window pass's depth, and uses a hardware WebGL 2 context when WebGPU's adapter is software.
 
 On engine 1.55.0 (host API minor 55), slow devices get the engine's resolution and quality budget at the lowest graphics levels.
+
+## Engine 1.56.0
+
+Runtime Options now expose Auto and Custom graphics. Auto can use platform recommendations,
+and Options › Online controls sharing performance data. The studio continues to request its look
+from the current graphics level, and the runtime applies the player's Custom settings.
+
+## Engine 1.58.0
+
+The game runs on engine 1.58.0 (host API minor 58). The game uses none of the 1.57–1.58 rendering features (volume layers, lens flare, sky atmosphere, SSR hooks); they stay at engine defaults.

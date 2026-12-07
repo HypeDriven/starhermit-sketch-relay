@@ -1,0 +1,27 @@
+# viewport 390x844@3
+until 300 =Play
+touch =Drawing pad
+# Pick your prompt: three secret words are dealt and nothing can be drawn yet
+until 120 =apple
+until 120 =mountain
+until 120 =zebra
+swipe 31% 40% 69% 40% 20
+frames 5
+save drawing-before-pick
+touch =mountain
+until 120 =Undo
+frames 10
+save drawing-blank
+touch =Red
+swipe 31% 24% 69% 24% 20
+save drawing-red
+touch =Undo
+frames 5
+save drawing-undone
+touch =Next prompt
+# the next deal offers fresh words to choose from
+until 120 =bridge
+touch =bridge
+frames 5
+touch =Back to title
+until 120 =Play

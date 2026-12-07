@@ -2,9 +2,7 @@
 
 ## Open
 
-- The store description promises drawing and guessing other players' sketches; the game is a solo
-  prompt relay (it always was: the browser build had no drawing and never opened a session or
-  room). Drawing or multiplayer would be new features, not part of the engine port.
+- Drawing practice is solo. Guessing other players' sketches and hosted rooms are pending.
 - Gamepad-only players cannot type guesses.
 - A relay that ends by time is checked by the rules tests only (a scripted run would take 36 min).
 

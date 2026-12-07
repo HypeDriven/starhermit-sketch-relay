@@ -5,7 +5,7 @@ frames 150
 touch =Play
 until 120 Time left
 frames 60
-touch Type a word and press Enter
+touch =Your guess
 frames 5
 type apple
 frames 2

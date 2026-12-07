@@ -29,7 +29,7 @@ const tail = [
 
 function keys(viewport, name) {
   const out = head(`${name}: all 36 prompts typed and sent with Enter (a wrong guess every fifth).`, viewport, viewport ? 'touch' : 'click');
-  if (viewport) out.push('touch Type a word and press Enter', 'frames 5');
+  if (viewport) out.push('touch =Your guess', 'frames 5');
   words.forEach((w, i) => {
     if (i % 5 === 2) out.push('type nope', 'frames 2', 'key Enter 1', 'frames 3', 'expect is not the prompt');
     out.push(`type ${w}`, 'frames 2', 'key Enter 1', 'frames 3');
@@ -42,7 +42,7 @@ function phone() {
   const name = 'relay-phone';
   const out = head(`${name}: a DPR-3 phone; the finger taps the field, types each prompt and taps Submit.`, '390x844@3', 'touch');
   words.forEach((w, i) => {
-    out.push('touch Type a word and press Enter', 'frames 5', `type ${w}`, 'frames 2', 'touch =Submit', 'frames 5');
+    out.push('touch =Your guess', 'frames 5', `type ${w}`, 'frames 2', 'touch =Submit', 'frames 5');
     if (i === 0) out.push('expect Correct! Next prompt.', `save ${name}-round`);
     if (i === 6) {
       out.push('touch =Pause', 'until 60 =Resume', 'frames 10', `save ${name}-pause`, 'touch =Resume', 'frames 10');

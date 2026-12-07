@@ -60,8 +60,9 @@ import * as platform from "./platform.ts";
 import { lookFor } from "./quality.ts";
 import * as render from "./render.ts";
 import { initStyles } from "./style.ts";
+import { drawPractice, finishStroke } from "./drawing.ts";
 
-type Screen = "title" | "game" | "results";
+type Screen = "title" | "game" | "drawing" | "results";
 type RulesT = RelayRules;
 
 // ------------------------------------------------------------------ state (main.js)
@@ -78,6 +79,7 @@ let lbState: platform.Posted | "posting" | null = null;
 let clockMs = 0;
 let focusNext: string | null = null;
 const GUESS_ID = "guess-input";
+const TOUCH_GUESS_HINT = N("Type the prompt, then tap Done or Submit.");
 
 const solvedCount = (): number => rules.solvedWords.reduce((n: number, s: boolean) => n + (s ? 1 : 0), 0);
 function toast(text: string, ms = 3200): void {
@@ -104,7 +106,7 @@ function applyDoc(doc: platform.SaveDoc | null): void {
 }
 function persist(): void { platform.persist(currentDoc()); }
 /** The round is this device's when the player started one here this session or is in one (main.js mergeRemoteDoc). */
-const keepLocalRound = (): boolean => startedOnce || screen !== "title";
+const keepLocalRound = (): boolean => startedOnce || screen === "game" || screen === "results";
 platform.onMerged((d) => {
   applyResults(d.results);
   if (keepLocalRound()) return;
@@ -133,7 +135,7 @@ function startGame(): void {
   wasOver = false;
   lbState = null;
   enterGame();
-  setFeedback(N("Type the prompt shown and press Enter."));
+  setFeedback(primaryPointer() === "coarse" ? null : N("Type the prompt shown and press Enter."));
   persist();
 }
 function resumeRound(): void {
@@ -161,8 +163,14 @@ function quitToTitle(): void {
   showTitle();
 }
 function showTitle(): void {
+  finishStroke();
   screen = "title";
   focusNext = primaryPointer() === "coarse" ? null : "btn-play";
+}
+
+function openDrawing(): void {
+  screen = "drawing";
+  focusNext = primaryPointer() === "coarse" ? null : "drawing-back";
 }
 
 /** main.js onGuessSubmit. */
@@ -177,7 +185,7 @@ function submitGuess(): void {
   rules.submitGuess(v);
   const solved = solvedCount() > before;
   persist();
-  if (typed === "") setFeedback(N("Type the prompt shown, then press Enter."));
+  if (typed === "") setFeedback(primaryPointer() === "coarse" ? null : N("Type the prompt shown, then press Enter."));
   else if (solved) setFeedback(N("Correct! Next prompt."));
   else setFeedback(N("Not quite — “{guess}” is not the prompt. Try again."), { guess: typed });
   if (solved) {
@@ -283,6 +291,7 @@ function drawTitle(L: Layout): void {
       const size = L.land ? 16 : undefined;
       const list: Btn[] = [{ id: "btn-play", text: T("Play"), cls: "btn-primary", act: startGame, ...(pad ? { pad, size } : {}) }];
       if (roundInProgress()) list.push({ id: "btn-resume-round", text: T("Resume round"), act: resumeRound, ...(pad ? { pad, size } : {}) });
+      list.push({ id: "btn-drawing", text: T("Drawing pad"), act: openDrawing, ...(pad ? { pad, size } : {}) });
       list.push({ id: "btn-settings", text: T("Settings"), act: () => __l10nOptions(), ...(pad ? { pad, size } : {}) });
       if (!platform.signedIn()) list.push({ id: "btn-signin", text: S("signIn"), act: signIn, ...(pad ? { pad, size } : {}) });
       if (platform.inviteLink()) list.push({ id: "btn-invite", text: S("invite"), act: invite, ...(pad ? { pad, size } : {}) });
@@ -326,14 +335,15 @@ function promptPanel(L: Layout, w: number): void {
 function guessPanel(L: Layout, w: number): void {
   if (rules.over || !rules.currentWord) return;
   const padX = L.land ? 14 : 22, inner = w - padX * 2;
+  const touch = primaryPointer() === "coarse";
   ui.style(__l10nStyle("panel"), __l10nStyle(L.land ? { padding: { top: 10, bottom: 10, start: 14, end: 14 } } : null)).column("guess-panel", () => {
-    para(T("Your guess — type the prompt shown"), inner, "panel-label", L.land ? 13 : undefined);
+    para(touch ? T(TOUCH_GUESS_HINT) : T("Your guess — type the prompt shown"), inner, "panel-label", L.land ? 13 : undefined);
     const submitW = textW(T("Submit"), L.land ? "btn-small" : "btn-primary", "button");
     const stacked = L.land || inner < 380 + 12 + submitW;
     const fieldW = stacked ? Math.min(inner, Math.max(200, inner)) : Math.min(380, inner - 12 - submitW);
     const field = (): void => {
       guessText = ui.id(GUESS_ID).style(__l10nStyle("field"), __l10nStyle(L.land ? { text: { size: 16 }, padding: { top: 8, bottom: 8, start: 10, end: 10 } } : null))
-        .textField(T("Your guess"), guessText, { width: fieldW, maxChars: 40, placeholder: T("Type a word and press Enter"), arrows: false });
+        .textField(T("Your guess"), guessText, { width: fieldW, maxChars: 40, placeholder: touch ? T("Your guess") : T("Type a word and press Enter"), arrows: false });
       if (ui.submitted(T("Your guess"))) later(submitGuess);
     };
     const submit = (): void => button({ id: "btn-guess-submit", text: T("Submit"), cls: "btn-primary", act: () => { audio.play("ui-click"); submitGuess(); focusNext = primaryPointer() === "coarse" ? null : GUESS_ID; }, ...(L.land ? { size: 16, pad: [10, 18] as [number, number] } : {}) });
@@ -355,19 +365,19 @@ function drawGame(L: Layout): void {
   ui.place("screen-game", { anchor: "top-start", x: (L.lw - barW) / 2, y: pad }, () => {
     ui.column("game-col", () => {
       drawHudTop(L, barW);
-      ui.spacer();
+      if (L.land || !L.narrow) ui.spacer();
       if (L.land) {
         const half = (barW - 16) / 2;
         ui.row("panels", () => { promptPanel(L, half); guessPanel(L, half); }, { spacing: 16, align: "center" });
       } else {
         const pw = Math.min(560, L.lw * 0.88);
         promptPanel(L, pw);
-        ui.spacer();
+        if (!L.narrow) ui.spacer();
         guessPanel(L, pw);
       }
       ui.spacer();
       statusPill(barW);
-    }, { width: barW, height: L.lh - pad * 2, align: "center", spacing: L.land ? 6 : 0 });
+    }, { width: barW, height: L.lh - pad * 2, align: "center", spacing: L.land ? 6 : L.narrow ? 8 : 0 });
   });
 }
 
@@ -408,6 +418,7 @@ function drawScreens(): void {
   const L = layoutNow();
   if (screen === "title") drawTitle(L);
   else if (screen === "game") { drawGame(L); if (paused) drawPause(); }
+  else if (screen === "drawing") drawPractice(L, showTitle);
   else drawResults(L);
   if (focusNext) { ui.setFocus(focusNext); focusNext = null; }
 }
@@ -417,6 +428,7 @@ onAction((e) => {
   if (!e.pressed) return;
   if (e.action === "back") {
     if (screen === "game" && !paused) later(pause);
+    if (screen === "drawing") later(showTitle);
   } else if (e.action === "submit") {
     if (screen === "game" && !paused) later(submitGuess);
   }
@@ -464,6 +476,7 @@ onPreferencesChange((p) => render.setReducedMotion(p.reducedMotion));
 onSessionEnded(() => toast(S("signedOut"), 3600));
 onSuspend(() => {
   hidden = true;
+  finishStroke();
   if (screen === "game" && !rules.over && !paused) { paused = true; pauseOpenedFrame = frame().frame; }
   if (screen === "game") persist();
   platform.flush();

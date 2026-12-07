@@ -7,7 +7,7 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "test": "npm run test:unit && npm run test:native",
-    "test:unit": "node tests/rules.test.mjs && node --test tests/i18n.test.mjs tests/save-merge.test.mjs && node tests/server.test.mjs",
+    "test:unit": "node tests/rules.test.mjs && node --test tests/i18n.test.mjs tests/save-merge.test.mjs tests/pick.test.mjs && node tests/server.test.mjs",
     "test:native": "node tests/native.mjs",
     "test:browser": "node tools/browser-play.mjs .",
     "start": "node server.js",

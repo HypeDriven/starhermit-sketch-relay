@@ -3,6 +3,7 @@
 // loosely, so the native modules use these interfaces.
 import * as RulesJs from "../src/rules.js";
 import * as PromptsJs from "../src/prompts.js";
+import * as PickJs from "../src/pick.js";
 import * as MergeJs from "../src/save-merge.js";
 
 export interface RelayRules {
@@ -17,5 +18,7 @@ export const ROSTER_SIZE = RulesJs.ROSTER_SIZE as number;
 export const ROUND_SECONDS = RulesJs.ROUND_SECONDS as number;
 export const WORDS_BY_PLAYER = RulesJs.WORDS_BY_PLAYER as readonly (readonly string[])[];
 export const canonicalGuess = PromptsJs.canonicalGuess as (input: string, word: string) => string;
+export const dealChoices = PickJs.dealChoices as (deal: number, pool: readonly string[], count?: number) => string[];
+export const pickChoice = PickJs.pickChoice as (choices: readonly string[], index: number) => string | null;
 export const SAVE_VERSION = MergeJs.SAVE_VERSION as number;
 export const mergeDocs = MergeJs.mergeDocs as (remote: unknown, local: unknown, opts?: { keepLocalRound?: boolean }) => unknown;
