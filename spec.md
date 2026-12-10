@@ -1,7 +1,7 @@
 # Sketch Relay — specification (StarHermit engine)
 
 Sketch Relay is a StarHermit engine script game (TypeScript on the host API), pinned to engine
-**1.58.0** with `engine.minor=58`. One package plays natively in the StarHermit client and in
+**1.62.0** with `engine.minor=62`. One package plays natively in the StarHermit client and in
 browsers through the engine's web runtime (`index.html` is the loader `npm run package` writes).
 
 ## The game
@@ -172,6 +172,10 @@ Runtime Options now expose Auto and Custom graphics. Auto can use platform recom
 and Options › Online controls sharing performance data. The studio continues to request its look
 from the current graphics level, and the runtime applies the player's Custom settings.
 
-## Engine 1.58.0
+## Engine 1.62.0
 
-The game runs on engine 1.58.0 (host API minor 58). The game uses none of the 1.57–1.58 rendering features (volume layers, lens flare, sky atmosphere, SSR hooks); they stay at engine defaults.
+The game runs on engine 1.62.0 (host API minor 62). Guessing and drawing do not read device tilt, so `input.deviceOrientation()` and `requestMotion()` stay unused. There is no idle or attract mode: the studio and the UI stay up, and the cursor follows the drawing pad. The game uses none of the 1.57–1.58 rendering features (volume layers, lens flare, sky atmosphere, SSR hooks, rain scatter, spot-shadow atlas, contact-hardening shadows); they stay at engine defaults.
+
+The studio is a few box and capsule meshes, not runs of walls, fences or pipes, so `starhermit:runs` is unused. Wood, plaster and the board are canvases painted once, not `DataTexture`s, so partial uploads are unused. There is no model catalog, searchable list or room grid, so model residency, thumbnails, `ui.searchList`, context menus and `starhermit:rooms` stay unused. The largest canvas is 1024×480, under `renderer.capabilities.maxTextureSize`.
+
+Twelve artists and a few hundred dust motes stay inside the standing instance, GPU, mesh, image and heap caps, so `engine.limits` is not raised. No `engine.limits.*` line is set, so memory budgets follow the device. Texture fitting stays at its default (on). Canvas textures are not fitted; any file image still fits the device. There is no per-level `engine.limits.at` override.
